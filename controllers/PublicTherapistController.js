@@ -8,9 +8,14 @@
 //     ?city=noida                            location contains this text
 //     ?limit=12                              at most this many (1–100)
 //   GET /api/public/therapists/:idOrSlug    one therapist's full profile (id, or the slug from the list)
+//   GET /api/public/therapist-reviews?ids=a,b,c   reviews of several therapists (see below)
+//   GET /api/public/therapist-slots?ids=a,b,c     free session slots of several therapists (see below)
 import expressAsyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import Therapists from "../models/Therapists.js";
+import Review from "../models/Review.js";
+import { busyStarts, SESSION_MIN } from "../helper/therapistBusy.js";
+import { freeSlotDays, dayOffsetOf, SLOT_DAYS_AHEAD } from "../helper/therapistSlots.js";
 
 const SITE = "https://www.chooseyourtherapist.in";
 const API = process.env.API_PUBLIC_URL || "https://api.chooseyourtherapist.in";
@@ -116,6 +121,99 @@ export const publicTherapists = expressAsyncHandler(async (req, res) => {
   const total = list.length;
   if (limit) list = list.slice(0, limit);
   res.json({ status: true, total, count: list.length, data: list });
+});
+
+// Reviews of several therapists in one call, grouped by therapist.
+//   GET /api/public/therapist-reviews?ids=<id1>,<id2>,...   up to 50 therapist ids
+//     &limit=20                                             latest reviews per therapist (1–100, default 20)
+// Only therapists live on the site; ids that are not live (or not found) come back with
+// found:false. Rating/count cover all reviews; the list is the latest `limit`. Reviewer = first name + initial.
+const MAX_IDS = 50;
+export const publicTherapistReviews = expressAsyncHandler(async (req, res) => {
+  res.setHeader("Cache-Control", "private, max-age=300");
+  const raw = [...new Set(split(Array.isArray(req.query.ids) ? req.query.ids.join(",") : req.query.ids).map((s) => s.toLowerCase()))];
+  if (!raw.length) return res.status(400).json({ status: false, message: "Pass therapist ids as ?ids=id1,id2" });
+  if (raw.length > MAX_IDS) return res.status(400).json({ status: false, message: `At most ${MAX_IDS} ids per call.` });
+  const bad = raw.filter((s) => !/^[a-f0-9]{24}$/.test(s));
+  if (bad.length) return res.status(400).json({ status: false, message: "Invalid therapist id(s).", invalid: bad.slice(0, 10) });
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+
+  const live = await Therapists.find({ _id: { $in: raw }, show_to_page: 1 }).select("_id").lean();
+  const liveIds = live.map((t) => t._id);
+  const rows = liveIds.length
+    ? await Review.find({ therapist_id: { $in: liveIds }, rating: { $gt: 0 } })
+      .select("therapist_id name rating description createdAt").sort({ createdAt: -1 }).lean()
+    : [];
+
+  const byId = new Map(liveIds.map((id) => [String(id), []]));
+  for (const r of rows) byId.get(String(r.therapist_id))?.push(r);
+
+  // answer in the order the ids were sent
+  const data = raw.map((id) => {
+    const list = byId.get(id);
+    if (!list) return { therapist_id: id, found: false, rating: null, reviews_count: 0, reviews: [] };
+    const sum = list.reduce((a, r) => a + Number(r.rating), 0);
+    return {
+      therapist_id: id,
+      found: true,
+      rating: list.length ? Math.round((sum / list.length) * 10) / 10 : null,
+      reviews_count: list.length,
+      reviews: list.slice(0, limit).map((r) => ({
+        id: String(r._id), name: shortName(r.name), rating: Number(r.rating),
+        comment: String(r.description || "").trim(), date: r.createdAt || null,
+      })),
+    };
+  });
+  res.json({ status: true, count: data.length, data });
+});
+
+// Free session slots of several therapists — the same slots the site's booking page (/book/[id]) offers:
+// 60-minute slots cut from the weekly hours (India time), minus slots already started and any slot less
+// than an hour from a session the psychologist already has (online bookings + CYT Noida, helper/therapistBusy.js).
+//   GET /api/public/therapist-slots?ids=<id1>,<id2>,...   up to 20 therapist ids
+//     &days=7                                            how many days ahead, from today (1–14, default 7)
+//     &date=2026-12-05                                   or just this one IST day (today … 13 days ahead)
+const SLOT_IDS = 20;
+
+export const publicTherapistSlots = expressAsyncHandler(async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store"); // slots change the moment someone books
+  const raw = [...new Set(split(Array.isArray(req.query.ids) ? req.query.ids.join(",") : req.query.ids).map((s) => s.toLowerCase()))];
+  if (!raw.length) return res.status(400).json({ status: false, message: "Pass therapist ids as ?ids=id1,id2" });
+  if (raw.length > SLOT_IDS) return res.status(400).json({ status: false, message: `At most ${SLOT_IDS} ids per call.` });
+  const bad = raw.filter((s) => !/^[a-f0-9]{24}$/.test(s));
+  if (bad.length) return res.status(400).json({ status: false, message: "Invalid therapist id(s).", invalid: bad.slice(0, 10) });
+
+  // which IST calendar days to cover
+  const now = Date.now();
+  let offsets;
+  if (req.query.date) {
+    const off = dayOffsetOf(req.query.date, now);
+    if (!(off >= 0 && off < SLOT_DAYS_AHEAD)) return res.status(400).json({ status: false, message: "date must be YYYY-MM-DD, from today up to 13 days ahead (India time)." });
+    offsets = [off];
+  } else {
+    const days = Math.min(Math.max(parseInt(req.query.days, 10) || 7, 1), SLOT_DAYS_AHEAD);
+    offsets = Array.from({ length: days }, (_, i) => i);
+  }
+
+  const live = await Therapists.find({ _id: { $in: raw }, show_to_page: 1 }).select("_id availabilities").lean();
+  const byId = new Map(live.map((t) => [String(t._id), t]));
+  const busy = new Map(await Promise.all(live.map(async (t) => [String(t._id), await busyStarts(t._id)])));
+
+  const data = raw.map((id) => {
+    const t = byId.get(id);
+    if (!t) return { therapist_id: id, found: false, next_slot: null, total_slots: 0, days: [] };
+    const days = freeSlotDays(t.availabilities, busy.get(id) || [], offsets, now);
+    const first = days.find((d) => d.slots.length);
+    return {
+      therapist_id: id,
+      found: true,
+      next_slot: first ? { date: first.date, ...first.slots[0] } : null,
+      total_slots: days.reduce((a, d) => a + d.slots.length, 0),
+      book_url: `${SITE}/book/${id}`,
+      days,
+    };
+  });
+  res.json({ status: true, timezone: "Asia/Kolkata", session_minutes: SESSION_MIN, count: data.length, data });
 });
 
 // One therapist's full profile — what the site's view-profile page shows.

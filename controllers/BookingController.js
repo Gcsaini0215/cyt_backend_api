@@ -749,7 +749,7 @@ export const createRazorpayOrder = expressAsyncHandler(async (req, res, next) =>
 
 // After a booking is paid (Razorpay, or a session from a pack): assessments, referral rewards, the client's
 // and therapist's notifications, the Meet link and the confirmation emails (client, therapist, admin).
-async function confirmPaidBooking(isBookingDetail, transactionId) {
+export async function confirmPaidBooking(isBookingDetail, transactionId) {
     attachBookingAssessments(isBookingDetail); // clinical assessments booked with it → sent to the client to complete before the session
     settleBookingRewards(isBookingDetail).catch((e) => console.error("[referral] settle failed:", e.message));
     if (isBookingDetail.probono_session) settleProbonoCoupon(isBookingDetail).catch((e) => console.error("[probono] coupon settle failed:", e.message));
@@ -867,7 +867,7 @@ async function confirmPaidBooking(isBookingDetail, transactionId) {
 }
 
 // a booking with what confirmPaidBooking needs
-const loadForConfirm = (id) => Booking.findById(id).populate("client", "_id name email age role").populate({
+export const loadForConfirm = (id) => Booking.findById(id).populate("client", "_id name email age role").populate({
   path: "therapist", select: "_id user profile_code", populate: { path: "user", select: "name profile email" },
 }).populate("transaction", "amount transaction_id payment_method");
 

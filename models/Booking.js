@@ -130,7 +130,13 @@ const bookingSchema = new Schema({
   coupon_id: { type: Schema.Types.ObjectId, ref: "Coupon", default: null },
   coupon_code: { type: String, default: "" },
   // a CYT Noida centre appointment shown here too (helper/noidaBookingSync.js) — ₹0, the client paid CYT
-  source: { type: String, default: "" }, // "noida"
+  source: { type: String, default: "" }, // "noida" | "partner"
+  // booked + paid on a partner website/app (POST /api/partner/bookings): which partner, their own payment/order
+  // id (one booking per id — a retry returns the same booking) and what the client paid the partner.
+  // amount stays the therapist's own fee, so payouts are counted the same as a site booking.
+  partner: { type: String, default: undefined },
+  partner_ref: { type: String, default: undefined },
+  partner_amount: { type: Number, default: undefined },
   noida_appointment: { type: Schema.Types.ObjectId, ref: "NoidaAppointment", default: undefined },
   noida_client_code: { type: String, default: "" },
   noida_phone: { type: String, default: "" }, // the client's phone, for a Noida booking without a client account
@@ -168,5 +174,6 @@ bookingSchema.index({ therapist: 1, _id: -1 });
 bookingSchema.index({ client: 1, _id: -1 });
 bookingSchema.index({ coupon_id: 1 });
 bookingSchema.index({ noida_appointment: 1 }, { unique: true, sparse: true });
+bookingSchema.index({ partner: 1, partner_ref: 1 }, { unique: true, partialFilterExpression: { partner_ref: { $type: "string" } } });
 
 export default mongoose.model("Booking", bookingSchema);

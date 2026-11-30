@@ -22,8 +22,14 @@ import {
 } from "../controllers/BookingController.js";
 import { isAuthCommon, isTherapist, hasPermission } from "../middlewares/authMiddleware.js";
 import { sendGuestEmailOtp, verifyGuestEmailOtp } from "../controllers/GuestOtpController.js";
-import { loginOtpRequestRateLimit, otpVerifyRateLimit } from "../middlewares/rateLimitMiddleware.js";
+import { loginOtpRequestRateLimit, otpVerifyRateLimit, publicApiRateLimit } from "../middlewares/rateLimitMiddleware.js";
+import { requirePartnerKey } from "../middlewares/partnerKey.js";
+import { createPartnerBooking, getPartnerBooking } from "../controllers/PartnerBookingController.js";
 const router = Router();
+
+// partner websites/apps that took the payment themselves (x-partner-key, server-to-server; see PartnerBookingController)
+router.post("/partner/bookings", publicApiRateLimit, requirePartnerKey, createPartnerBooking);
+router.get("/partner/bookings/:paymentRef", publicApiRateLimit, requirePartnerKey, getPartnerBooking);
 
 router.post("/book-therapist", bookTherapist);
 
