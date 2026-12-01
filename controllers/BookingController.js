@@ -9,6 +9,7 @@ import Therapists from "../models/Therapists.js";
 import { generate6DigitOTP, generateQrCode } from "../helper/generate.js";
 import UPIInfo from "../models/UPIInfo.js";
 import Users from "../models/Users.js";
+import UserInfo from "../models/UserInfo.js";
 import { sendMail } from "../helper/mailer.js";
 import Transaction from "../models/Transaction.js";
 import { PAYMENT_STATUS, SESSION_STATUS } from "../helper/status.js";
@@ -1014,6 +1015,39 @@ export async function bookingIdForOrder(orderId) {
   return m ? m[1] : null;
 }
 
+// Age in years from a date of birth like "1994-05-21" or "21/05/1994"; null when it can't be read.
+function ageFromDob(dob) {
+  const t = String(dob || "").trim();
+  if (!t) return null;
+  const m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  const d = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : new Date(t);
+  if (isNaN(d.getTime())) return null;
+  const now = new Date();
+  let a = now.getFullYear() - d.getFullYear();
+  if (now.getMonth() < d.getMonth() || (now.getMonth() === d.getMonth() && now.getDate() < d.getDate())) a--;
+  return a > 0 && a < 120 ? a : null;
+}
+
+// client id -> age, from any of their own (not "for someone else") bookings in this list, else their Profile page
+async function knownClientAges(bookings) {
+  const ages = new Map();
+  for (const b of bookings) {
+    const id = String(b.client?._id || b.client || "");
+    if (!id || /other/i.test(b.whom || "")) continue;
+    const a = Number(b.age) || Number(b.client?.age) || 0;
+    if (a > 0 && a < 120 && !ages.has(id)) ages.set(id, a);
+  }
+  const missing = [...new Set(bookings.map((b) => String(b.client?._id || b.client || "")).filter((id) => id && !ages.has(id) && mongoose.Types.ObjectId.isValid(id)))];
+  if (missing.length) {
+    const infos = await UserInfo.find({ _id: { $in: missing } }).select("age dob").lean();
+    for (const i of infos) {
+      const a = (Number(i.age) > 0 && Number(i.age) < 120 ? Number(i.age) : null) || ageFromDob(i.dob);
+      if (a) ages.set(String(i._id), a);
+    }
+  }
+  return ages;
+}
+
 export const getBookings = expressAsyncHandler(async (req, res, next) => {
   try {
     let findKey, queryId, select;
@@ -1065,12 +1099,16 @@ export const getBookings = expressAsyncHandler(async (req, res, next) => {
     // with achievements; a session not completed yet shows their % today) — helper/payoutSplit.js
     if (req.user.role === 1) {
       const levels = await levelPctMap(result.map((b) => b.therapist?._id || b.therapist)).catch(() => new Map());
+      // the client's age wherever they gave it: this booking, another booking of theirs, or their own Profile page
+      const ages = await knownClientAges(result).catch(() => new Map());
       result = result.map((b) => {
         const o = b.toObject();
         const sp = bookingSplit(o, levels.get(String(o.therapist?._id || o.therapist || "")));
         // a Noida booking made without an email has no client account: name + phone from the booking
         const client = o.client || (o.source === "noida" ? { name: o.cname || "Client", phone: o.noida_phone || "", email: "" } : o.client);
-        return { ...o, client, therapist_share: sp.therapist, platform_share: sp.platform, client_paid: sp.paid, share_pct: sp.pct, share_projected: !!sp.projected };
+        const forOther = /other/i.test(o.whom || "");
+        const client_age = o.age || (forOther ? null : ages.get(String(o.client?._id || "")) || null);
+        return { ...o, client, client_age, therapist_share: sp.therapist, platform_share: sp.platform, client_paid: sp.paid, share_pct: sp.pct, share_projected: !!sp.projected };
       });
     } else {
       result = result.map((b) => {
