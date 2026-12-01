@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { reminderCheckinMail } from "../services/mailTemplates.js";
+import { reminderCheckinMail, wrapEmailHtml } from "../services/mailTemplates.js";
 import EmailSuppression from "../models/EmailSuppression.js";
 
 /* ── blocked addresses (admin → Content → Blocked emails) ──
@@ -53,7 +53,10 @@ const zohoTransporter = nodemailer.createTransport({
   socketTimeout: 60000,
 });
 
+// sendMail / sendMailWithReason: an HTML snippet (not a full page) is wrapped in the branded email shell,
+// so emails written inline in controllers look like every other CYT email. Full pages go out unchanged.
 export const sendMail = async (to, subject, text, html, fromName = "CYT Team", attachments = []) => {
+  html = wrapEmailHtml(html, subject);
   try {
     ({ to } = await withoutBlocked(to));
     if (!to) return false;
@@ -75,6 +78,7 @@ export const sendMail = async (to, subject, text, html, fromName = "CYT Team", a
 
 // Same as sendMail but resolves { success, error } so bulk senders can log failure reasons per recipient.
 export const sendMailWithReason = async (to, subject, text, html, fromName = "CYT Team", attachments = []) => {
+  html = wrapEmailHtml(html, subject);
   try {
     ({ to } = await withoutBlocked(to));
     if (!to) return { success: false, error: "This address is on the Blocked emails list (bounced / wrong address)." };

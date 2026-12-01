@@ -120,6 +120,17 @@ const shell = ({ preheader = "", withBanner = false, body = "", foot }) => `<!DO
 </body>
 </html>`;
 
+// Some emails are written straight in controllers as a small HTML snippet (a few <p> lines, a table), not a full
+// page. The mailer passes those through here so they go out in the same branded shell as every other email.
+export const isFullEmailDocument = (html) => /^\s*(<!doctype|<html)/i.test(String(html || ""));
+export const wrapEmailHtml = (html, subject = "") =>
+  !html || isFullEmailDocument(html)
+    ? html
+    : shell({
+        preheader: subject,
+        body: `<div style="font-size:15px;line-height:1.65;color:${BRAND.soft};">${html}</div>`,
+      });
+
 // ---- components (callers escape their own dynamic values) ----------------
 
 // "#rrggbb" + alpha → rgba() (8-digit hex is not safe in every mail client)
