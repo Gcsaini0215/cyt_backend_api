@@ -14,64 +14,105 @@ const BRAND = {
   email: "hello@chooseyourtherapist.in",
   phone: "+91 80777 57951",
   site: "https://chooseyourtherapist.in",
-  green: "#0f3d24",
-  ink: "#111111",
-  soft: "#5f645d",
-  faint: "#8a8f88",
-  line: "#ededea",
-  ground: "#f4f4f1",
+  // brand theme (same as the website): deep green, gold accent, warm cream
+  green: "#14532d",
+  greenDark: "#0f3d24",
+  greenSoft: "#eef6f1",
+  greenLine: "#cfe3d6",
+  gold: "#e3a83a",
+  goldSoft: "#fdf6e7",
+  ink: "#0b1712",
+  soft: "#4b5a52",
+  faint: "#7c8a83",
+  line: "#e8e5dc",
+  ground: "#f6f3ec",
+  // the favicon logo mark (tree in a head), hosted on the site so every mail client can load it
+  mark: "https://www.chooseyourtherapist.in/icons/cyt-icon-192.png",
+  font: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
 };
 
 const OK = "#15803d";   // confirmed / success
 const WARN = "#b45309";  // pending / rescheduled
 const STOP = "#b91c1c";  // cancelled
-const INFO = "#0f3d24";  // neutral informational
-const MUTE = "#8a8f88";  // low-key (security codes, check-ins)
+const INFO = "#14532d";  // neutral informational
+const MUTE = "#7c8a83";  // low-key (security codes, check-ins)
 
 // escape user-supplied text before it lands in markup
 const esc = (s) =>
   String(s ?? "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
 
+// first name for greetings: skips titles, so "Dr. Meera Nair" is greeted as "Meera"
+const TITLES = /^(dr|mr|mrs|ms|miss|prof|sri|shri|smt)\.?$/i;
+const firstNameOf = (n, fallback = "there") => {
+  const parts = String(n || "").trim().split(/\s+/).filter(Boolean);
+  while (parts.length > 1 && TITLES.test(parts[0])) parts.shift();
+  return parts[0] || fallback;
+};
+
 const defaultFoot =
-  `${BRAND.name} LLP &middot; <a href="mailto:${BRAND.email}" style="color:#9a9f97;text-decoration:none;">${BRAND.email}</a> &middot; ${BRAND.phone}`;
+  `You're receiving this because you used ${BRAND.name}. Questions? Just reply to this email.`;
 
 // ---- layout ---------------------------------------------------------------
 
-// warm relatable banner — hosted photo (soft daylight through green leaves).
-// Falls back to a calm green wash if the recipient blocks images.
-// To self-host later, swap BANNER_IMG for your own https URL (~1200x300, jpg).
-const BANNER_IMG =
-  "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&h=300&q=70";
-
+// Emails used to carry a stock photo banner (hot-linked from Unsplash). It is gone: a thin gold rule under the
+// header marks the "warmer" emails instead, so nothing depends on a third-party image.
 const bannerRow = () => `
-  <tr><td style="padding:0;font-size:0;line-height:0;background:#e6efe8;">
-    <img src="${BANNER_IMG}" alt="" width="400" style="display:block;width:100%;max-width:400px;height:96px;object-fit:cover;border-bottom:1px solid ${BRAND.line};" />
-  </td></tr>`;
+  <tr><td style="padding:0 32px;" class="px"><div style="height:3px;line-height:3px;font-size:0;background:${BRAND.gold};border-radius:3px;width:44px;">&nbsp;</div></td></tr>`;
 
 const shell = ({ preheader = "", withBanner = false, body = "", foot }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light only" />
+  <meta name="supported-color-schemes" content="light" />
   <title>${BRAND.name}</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .card { width: 100% !important; border-radius: 0 !important; }
+      .px { padding-left: 20px !important; padding-right: 20px !important; }
+      .outer { padding: 0 !important; }
+      .h1 { font-size: 21px !important; }
+    }
+    a { color: ${BRAND.green}; }
+  </style>
 </head>
-<body style="margin:0;padding:0;background:${BRAND.ground};">
-  ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>` : ""}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${BRAND.ground};padding:20px 12px;font-family:'Helvetica Neue',Arial,sans-serif;">
+<body style="margin:0;padding:0;background:${BRAND.ground};-webkit-text-size-adjust:100%;">
+  ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${esc(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>` : ""}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="outer" style="background:${BRAND.ground};padding:28px 12px;font-family:${BRAND.font};">
     <tr><td align="center">
-      <table role="presentation" width="400" cellpadding="0" cellspacing="0" border="0" style="width:400px;max-width:400px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08),0 10px 26px rgba(0,0,0,0.06);">
-        <tr><td style="padding:15px 20px;border-bottom:1px solid ${BRAND.line};">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-            <td style="width:26px;height:26px;background:${BRAND.green};border-radius:13px;color:#ffffff;font-size:9px;font-weight:700;text-align:center;line-height:26px;font-family:Arial,sans-serif;letter-spacing:0.5px;">CYT</td>
-            <td style="padding-left:9px;font-size:13.5px;font-weight:700;color:${BRAND.ink};font-family:'Helvetica Neue',Arial,sans-serif;">${BRAND.name}</td>
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" class="card" style="width:560px;max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid ${BRAND.line};">
+        <tr><td style="height:4px;line-height:4px;font-size:0;background:${BRAND.green};">&nbsp;</td></tr>
+        <tr><td class="px" style="padding:20px 32px 18px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="width:40px;vertical-align:middle;"><a href="${BRAND.site}" style="text-decoration:none;"><img src="${BRAND.mark}" width="40" height="40" alt="CYT" style="display:block;width:40px;height:40px;border:0;border-radius:10px;" /></a></td>
+            <td style="padding-left:12px;vertical-align:middle;">
+              <div style="font-size:16px;font-weight:800;line-height:1.15;color:${BRAND.green};letter-spacing:-.2px;font-family:${BRAND.font};">${BRAND.name}</div>
+              <div style="font-size:11px;line-height:1.4;color:${BRAND.faint};margin-top:2px;font-family:${BRAND.font};">Verified psychologists &middot; online &amp; in person</div>
+            </td>
           </tr></table>
         </td></tr>
-        ${withBanner ? bannerRow() : ""}
-        <tr><td style="padding:22px 20px;color:${BRAND.ink};font-family:'Helvetica Neue',Arial,sans-serif;">
+        <tr><td style="padding:0 32px;" class="px"><div style="height:1px;line-height:1px;font-size:0;background:${BRAND.line};">&nbsp;</div></td></tr>
+        ${withBanner ? `<tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>${bannerRow()}` : ""}
+        <tr><td class="px" style="padding:${withBanner ? "18px" : "26px"} 32px 30px;color:${BRAND.ink};font-family:${BRAND.font};">
           ${body}
         </td></tr>
-        <tr><td style="background:#fafaf8;border-top:1px solid ${BRAND.line};padding:13px 20px;font-size:10px;color:#9a9f97;line-height:1.55;font-family:'Helvetica Neue',Arial,sans-serif;">
-          ${foot || defaultFoot}
+        <tr><td class="px" style="background:#fbfaf6;border-top:1px solid ${BRAND.line};padding:20px 32px 22px;font-family:${BRAND.font};">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="font-size:12px;line-height:1.6;color:${BRAND.soft};">
+              <b style="color:${BRAND.green};">${BRAND.name} LLP</b><br />
+              <a href="mailto:${BRAND.email}" style="color:${BRAND.soft};text-decoration:none;">${BRAND.email}</a> &nbsp;&middot;&nbsp; <a href="tel:+918077757951" style="color:${BRAND.soft};text-decoration:none;">${BRAND.phone}</a>
+            </td>
+          </tr>
+          <tr><td style="padding-top:12px;font-size:11px;line-height:1.6;color:${BRAND.faint};">
+            ${foot || defaultFoot}
+          </td></tr></table>
+        </td></tr>
+      </table>
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" class="card" style="width:560px;max-width:560px;">
+        <tr><td class="px" style="padding:16px 32px 0;text-align:center;font-size:11px;line-height:1.6;color:${BRAND.faint};font-family:${BRAND.font};">
+          In a crisis? Call Tele-MANAS <a href="tel:14416" style="color:${BRAND.soft};font-weight:700;text-decoration:none;">14416</a> (free, 24x7). We are not an emergency service.<br />
+          <a href="${BRAND.site}" style="color:${BRAND.faint};text-decoration:underline;">chooseyourtherapist.in</a>
         </td></tr>
       </table>
     </td></tr>
@@ -81,61 +122,67 @@ const shell = ({ preheader = "", withBanner = false, body = "", foot }) => `<!DO
 
 // ---- components (callers escape their own dynamic values) ----------------
 
+// "#rrggbb" + alpha → rgba() (8-digit hex is not safe in every mail client)
+const tint = (hex, a) => {
+  const n = parseInt(String(hex).replace("#", ""), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+// status label: a soft pill with a coloured dot
 const eyebrow = (text, color = MUTE) =>
-  `<div style="font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${color};margin-bottom:12px;">&#9679;&nbsp; ${text}</div>`;
+  `<div style="margin:0 0 14px;"><span style="display:inline-block;padding:5px 11px 5px 9px;border-radius:999px;background:${tint(color, 0.08)};border:1px solid ${tint(color, 0.22)};font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:${color};line-height:1.3;"><span style="display:inline-block;width:7px;height:7px;border-radius:7px;background:${color};margin-right:6px;vertical-align:1px;"></span>${text}</span></div>`;
 
 const heading = (html) =>
-  `<div style="font-size:17px;font-weight:700;line-height:1.3;margin-bottom:8px;color:${BRAND.ink};">${html}</div>`;
+  `<div class="h1" style="font-size:23px;font-weight:800;line-height:1.25;letter-spacing:-.3px;margin:0 0 10px;color:${BRAND.ink};">${html}</div>`;
 
 const para = (html) =>
-  `<div style="font-size:13px;color:${BRAND.soft};line-height:1.65;margin-bottom:16px;">${html}</div>`;
+  `<div style="font-size:15px;color:${BRAND.soft};line-height:1.65;margin:0 0 18px;">${html}</div>`;
 
 const note = (html) =>
-  `<div style="font-size:11.5px;color:#6b7069;line-height:1.55;margin-bottom:14px;">${html}</div>`;
+  `<div style="font-size:12.5px;color:${BRAND.faint};line-height:1.6;margin:0 0 16px;">${html}</div>`;
 
-// rows: [label, valueHtml, mono?]  — falsy rows are dropped
+// rows: [label, valueHtml, mono?]  — falsy rows are dropped. Sits in a soft panel.
 const kvTable = (rows) => {
   const clean = rows.filter(Boolean);
   return `
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-bottom:16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 0 20px;background:#fbfaf6;border:1px solid ${BRAND.line};border-radius:14px;">
     ${clean.map(([k, v, mono], i) => {
-      const b = i === clean.length - 1 ? "0" : "1px solid #f0f0ed";
+      const b = i === clean.length - 1 ? "0" : `1px solid ${BRAND.line}`;
       return `<tr>
-      <td style="padding:9px 12px 9px 0;border-bottom:${b};font-size:12px;color:${BRAND.faint};vertical-align:top;">${k}</td>
-      <td style="padding:9px 0;border-bottom:${b};font-size:12px;color:${BRAND.ink};font-weight:600;text-align:right;vertical-align:top;${mono ? "font-family:'Courier New',Courier,monospace;font-weight:400;" : ""}">${v}</td>
+      <td style="padding:12px 12px 12px 16px;border-bottom:${b};font-size:13px;color:${BRAND.faint};vertical-align:top;white-space:nowrap;">${k}</td>
+      <td style="padding:12px 16px 12px 0;border-bottom:${b};font-size:13.5px;color:${BRAND.ink};font-weight:700;text-align:right;vertical-align:top;${mono ? "font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-weight:600;" : ""}">${v}</td>
     </tr>`;
     }).join("")}
   </table>`;
 };
 
 const codeHero = (otp) => `
-  <div style="background:#f0f4f1;border-radius:12px;text-align:center;padding:20px 12px;margin-bottom:12px;">
-    <div style="font-family:'Courier New',Courier,monospace;font-size:31px;font-weight:700;letter-spacing:7px;color:${BRAND.green};">${esc(otp)}</div>
-  </div>
-  <div style="text-align:center;margin-bottom:16px;">
-    <span style="display:inline-block;background:#fef9c3;color:#854d0e;font-size:11px;font-weight:600;padding:4px 11px;border-radius:999px;">Valid for 10 minutes</span>
+  <div style="background:${BRAND.greenSoft};border:1px solid ${BRAND.greenLine};border-radius:16px;text-align:center;padding:22px 12px 18px;margin:0 0 18px;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:${BRAND.faint};margin-bottom:8px;">Your code</div>
+    <div style="font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:34px;font-weight:700;letter-spacing:9px;color:${BRAND.green};padding-left:9px;">${esc(otp)}</div>
+    <div style="margin-top:12px;"><span style="display:inline-block;background:${BRAND.goldSoft};color:#8a5a0b;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;">Valid for 10 minutes</span></div>
   </div>`;
 
-const securityNote = `<div style="font-size:11.5px;color:#6b7069;line-height:1.55;">${BRAND.name} will never ask you for this code by call, chat or email. If you didn't request it, you can safely ignore this message.</div>`;
+const securityNote = `<div style="font-size:12.5px;color:${BRAND.faint};line-height:1.6;border-top:1px solid ${BRAND.line};padding-top:14px;">&#128274;&nbsp; ${BRAND.name} will never ask you for this code by call, chat or email. If you didn't request it, you can safely ignore this message.</div>`;
 
 const pinBlock = (pin, caption = "Share with your therapist only when the session begins") => `
-  <div style="border:1px dashed #c9cdc6;border-radius:12px;text-align:center;padding:14px;margin-bottom:16px;">
-    <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${BRAND.faint};margin-bottom:7px;">Session PIN</div>
-    <div style="font-family:'Courier New',Courier,monospace;font-size:26px;font-weight:700;letter-spacing:7px;color:${BRAND.green};">${esc(pin)}</div>
-    <div style="font-size:11px;color:#9a9f97;margin-top:6px;">${caption}</div>
+  <div style="border:1.5px dashed ${BRAND.gold};background:${BRAND.goldSoft};border-radius:16px;text-align:center;padding:16px;margin:0 0 20px;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#8a5a0b;margin-bottom:8px;">Session PIN</div>
+    <div style="font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:28px;font-weight:700;letter-spacing:8px;color:${BRAND.green};padding-left:8px;">${esc(pin)}</div>
+    <div style="font-size:12px;color:${BRAND.soft};margin-top:6px;">${caption}</div>
   </div>`;
 
 const meetBlock = (link, caption) => `
-<div style="background:#f0f7f2;border:1px solid #cfe3d6;border-radius:12px;padding:14px 16px;margin:0 0 16px;">
-  <div style="font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:${BRAND.green};margin-bottom:6px;">Google Meet link</div>
+<div style="background:${BRAND.greenSoft};border:1px solid ${BRAND.greenLine};border-radius:16px;padding:16px 18px;margin:0 0 20px;">
+  <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:${BRAND.green};margin-bottom:6px;">&#127909;&nbsp; Google Meet link</div>
   <a href="${link}" style="font-size:15px;font-weight:700;color:${BRAND.green};text-decoration:none;word-break:break-all;">${esc(link)}</a>
-  ${caption ? `<div style="font-size:12px;color:${BRAND.soft};margin-top:6px;line-height:1.5;">${esc(caption)}</div>` : ""}
+  ${caption ? `<div style="font-size:13px;color:${BRAND.soft};margin-top:6px;line-height:1.55;">${esc(caption)}</div>` : ""}
 </div>`;
 
 const button = (label, href = BRAND.site) => `
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px auto 0;"><tr>
-    <td style="background:${BRAND.green};border-radius:999px;">
-      <a href="${href}" style="display:inline-block;padding:11px 26px;font-size:12.5px;font-weight:600;color:#ffffff;text-decoration:none;font-family:'Helvetica Neue',Arial,sans-serif;">${label}</a>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;"><tr>
+    <td style="background:${BRAND.green};border-radius:12px;">
+      <a href="${href}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;font-family:${BRAND.font};border-radius:12px;">${label} &rarr;</a>
     </td>
   </tr></table>`;
 
@@ -329,7 +376,9 @@ export const sessionRescheduledMail = ({ clientName, therapistName, service, for
 
 export const bookingCancelledMail = ({ recipientName, otherPartyName, service, format, booking_date, action }) => {
   const label = action === "deleted" ? "removed" : "cancelled";
-  const when = booking_date ? new Date(booking_date).toLocaleString("en-IN") : null;
+  const when = booking_date
+    ? new Date(booking_date).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/, (m) => m.toUpperCase()) + " IST"
+    : null;
   return shell({
     preheader: `Your session has been ${label}`,
     body:
@@ -379,7 +428,7 @@ export const noidaAppointmentConfirmationEmail = ({ name, date, slot, concern, r
     withBanner: true,
     body:
       eyebrow("Appointment confirmed", OK) +
-      heading(`See you soon, ${esc((name || "there").split(/\s+/)[0])}`) +
+      heading(`See you soon, ${esc(firstNameOf(name))}`) +
       para("Your in-person session at our Noida therapy center is booked. Please arrive 10 minutes early.") +
       kvTable([
         ["Date", esc(date)],
@@ -399,7 +448,7 @@ export const noidaReviewRequestEmail = ({ name, date, therapistName, link }) =>
     withBanner: true,
     body:
       eyebrow("Your session at CYT Noida", OK) +
-      heading(`How did it go, ${esc((name || "there").split(/\s+/)[0])}?`) +
+      heading(`How did it go, ${esc(firstNameOf(name))}?`) +
       para(`Thank you for visiting us${therapistName ? ` and meeting ${esc(therapistName)}` : ""}${date ? ` on ${esc(date)}` : ""}. Your feedback helps us care for you better — and helps someone else take their first step.`) +
       button("Rate your session", link) +
       note("It takes under a minute. You can choose not to show your name."),
@@ -428,63 +477,39 @@ export const leadNotificationEmail = (data) => {
   if (num.length === 10) num = "91" + num; // bare Indian mobile -> add country code
   const tel = num ? "+" + num : "";
   const wa = num ? "https://wa.me/" + num : "";
-  const first = (name || "them").split(/\s+/)[0];
+  const first = firstNameOf(name, "them");
   const now = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 
   const amount = getVal(others.amount);
-  const kicker = amount ? `Paid consultation &middot; &#8377;${esc(amount)}` : "Consultation request";
+  const kicker = amount ? `Paid consultation &middot; &#8377;${esc(amount)}` : "New consultation request";
+  const link = (href, text) => `<a href="${href}" style="color:${BRAND.green};font-weight:700;text-decoration:none;">${text}</a>`;
 
-  const dl = (label, val) =>
-    val
-      ? `<tr>
-          <td style="padding:11px 0;border-bottom:1px solid #ece9e2;font-family:Arial,sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#a0a096;width:34%;vertical-align:top;">${label}</td>
-          <td style="padding:11px 0;border-bottom:1px solid #ece9e2;font-size:13.5px;color:#222;vertical-align:top;">${val}</td>
-        </tr>`
-      : "";
+  // Call + WhatsApp side by side
+  const actions = tel
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;"><tr>
+        <td style="background:${BRAND.green};border-radius:12px;"><a href="tel:${tel}" style="display:inline-block;padding:14px 24px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;font-family:${BRAND.font};">&#128222;&nbsp; Call ${esc(first)}</a></td>
+        ${wa ? `<td style="width:10px;"></td><td style="border:1.5px solid ${BRAND.greenLine};border-radius:12px;background:#ffffff;"><a href="${wa}" style="display:inline-block;padding:12.5px 20px;font-size:15px;font-weight:700;color:${BRAND.green};text-decoration:none;font-family:${BRAND.font};">WhatsApp</a></td>` : ""}
+      </tr></table>`
+    : "";
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${BRAND.name} — new lead</title>
-</head>
-<body style="margin:0;padding:0;background:#eceee8;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">New ${amount ? "paid " : ""}consultation lead: ${esc(name || "")}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eceee8;padding:18px 12px;">
-    <tr><td align="center">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#fcfcfa;font-family:Georgia,'Times New Roman',serif;">
-        <tr><td style="padding:0;font-size:0;line-height:0;">
-          <img src="https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1200&h=360&q=70" alt="" width="600" style="display:block;width:100%;max-width:600px;height:132px;object-fit:cover;" />
-        </td></tr>
-        <tr><td style="padding:30px 30px 10px;">
-          <div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#8a8a80;">${kicker}</div>
-          <div style="font-size:24px;color:#222;margin-top:10px;line-height:1.25;">A new person has asked to talk</div>
-          <div style="font-family:Arial,sans-serif;font-size:12px;color:#8a8a80;margin-top:8px;">Received ${esc(now)} IST</div>
-        </td></tr>
-        <tr><td style="padding:8px 30px 0;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-            ${dl("Name", esc(name || "&mdash;"))}
-            ${dl("Phone", tel ? `<a href="tel:${tel}" style="color:#3f6b4f;">${esc(phone)}</a>` : esc(phone || "&mdash;"))}
-            ${dl("Email", email ? `<a href="mailto:${esc(email)}" style="color:#3f6b4f;">${esc(email)}</a>` : "&mdash;")}
-            ${dl("Age", esc(displayAge || ""))}
-            ${dl("Source", esc(source || "Website"))}
-          </table>
-          <div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#a0a096;margin:22px 0 8px;">In their words</div>
-          <div style="font-size:14.5px;color:#33332e;font-style:italic;line-height:1.8;">&ldquo;${esc(displayConcern)}&rdquo;</div>
-        </td></tr>
-        <tr><td style="padding:24px 30px 30px;">
-          ${tel ? `<a href="tel:${tel}" style="font-family:Arial,sans-serif;font-size:13px;color:#ffffff;background:#3f6b4f;padding:12px 26px;border-radius:6px;font-weight:700;text-decoration:none;display:inline-block;">Call ${esc(first)}</a>` : ""}
-          ${wa ? `<a href="${wa}" style="font-family:Arial,sans-serif;font-size:13px;color:#3f6b4f;padding:12px 18px;text-decoration:none;display:inline-block;">or WhatsApp &rarr;</a>` : ""}
-        </td></tr>
-        <tr><td style="padding:16px 30px;border-top:1px solid #ece9e2;font-family:Arial,sans-serif;font-size:10px;color:#a0a096;">
-          ${BRAND.name} &middot; forwarded from the consultation form
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  return shell({
+    preheader: `New ${amount ? "paid " : ""}consultation lead: ${name || ""}`,
+    body:
+      eyebrow(kicker, amount ? OK : WARN) +
+      heading(`${esc(name || "Someone")} has asked to talk`) +
+      note(`Received ${esc(now)} IST &middot; Call back within 30 minutes (9 AM &ndash; 9 PM).`) +
+      kvTable([
+        ["Name", esc(name || "&mdash;")],
+        ["Phone", tel ? link(`tel:${tel}`, esc(phone)) : esc(phone || "&mdash;")],
+        email && ["Email", link(`mailto:${esc(email)}`, esc(email))],
+        displayAge && ["Age", esc(displayAge)],
+        ["Source", esc(source || "Website")],
+      ]) +
+      `<div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:${BRAND.faint};margin:0 0 8px;">In their words</div>
+      <div style="border-left:3px solid ${BRAND.gold};background:${BRAND.goldSoft};border-radius:0 12px 12px 0;padding:14px 16px;margin:0 0 22px;font-size:15px;line-height:1.65;color:${BRAND.ink};">&ldquo;${esc(displayConcern)}&rdquo;</div>` +
+      actions,
+    foot: `Internal notification &middot; forwarded from the consultation form on ${BRAND.site.replace("https://", "")}.`,
+  });
 };
 
 // ============================================================================
@@ -535,7 +560,7 @@ export const institutionLeadEmail = (data = {}, { assignedTo = "" } = {}) => {
   const school = i.kind === "school";
   const G = "#0f3d24", G2 = "#1e7a4c", GOLD = "#e0ab45", INK = "#111111", SOFT = "#5f645d", FAINT = "#8a8f88", LINE = "#ecece8";
   const name = String(data.name || "").trim();
-  const first = name.split(/\s+/)[0] || "them";
+  const first = firstNameOf(name, "them");
   let num = String(data.phone || "").replace(/\D/g, "");
   if (num.length === 10) num = "91" + num;
   const tel = num ? "+" + num : "";
@@ -644,7 +669,7 @@ export const questionAnsweredMail = ({ name, therapistName, therapistRole, quest
     preheader: `${therapistName || "A psychologist"} answered your question`,
     body:
       eyebrow("Your question has an answer", OK) +
-      heading(`${name ? esc(String(name).split(/\s+/)[0]) + ", a" : "A"} psychologist answered you`) +
+      heading(`${name ? esc(firstNameOf(name)) + ", a" : "A"} psychologist answered you`) +
       `<div style="font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:${BRAND.faint};margin:4px 0 6px;">You asked</div>
        <div style="font-size:13px;color:${BRAND.soft};line-height:1.6;font-style:italic;margin-bottom:16px;">&ldquo;${esc(qShort)}&rdquo;</div>
        <div style="background:#f3f8f4;border-left:3px solid ${BRAND.green};border-radius:0 10px 10px 0;padding:12px 14px;margin-bottom:8px;">
@@ -692,7 +717,7 @@ export const therapistSubscriptionReminderMail = ({ name, email, expired }) =>
 // stage: "d7" | "d3" | "d1" (before the end date) or "after" (sent every day once it has ended).
 export const therapistRenewalMail = ({ name, email, stage, daysLeft = 0, daysSince = 0, endsOn, planLabel, stats, imageCid }) => {
   const ended = stage === "after";
-  const firstName = String(name || "").trim().split(/\s+/)[0] || "there";
+  const firstName = firstNameOf(name);
   const statRow = stats && (stats.views || stats.visitors || stats.book)
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;border-collapse:separate;border-spacing:8px 0;"><tr>${
         [["Profile views", stats.views], ["People who visited", stats.visitors], ["Book clicks", stats.book]].map(([k, v]) =>
@@ -825,6 +850,8 @@ export const noidaOfferCodeMail = ({ name, code, offer, personal = true }) =>
   });
 
 // festival "book 1, get 1" offer — the free session's link
+// Diwali 2026 (8 Nov): no gifted sessions that day. Shown only while it's still ahead.
+const DIWALI_BLACKOUT = Date.now() < Date.parse("2026-11-09T00:00:00+05:30") ? ["Not available", "8 Nov (Diwali)"] : null;
 const giftDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const giftLinkBox = (link) =>
   `<div style="margin:0 0 16px;padding:13px 14px;border:2px dashed #c9a24a;border-radius:12px;background:#fffaf0;text-align:center;">
@@ -840,7 +867,7 @@ export const festivalGiftBuyerMail = ({ name, link, validTill, recipientName, of
       heading(`Hi ${esc(first(name))}, your free session is ready 🪔`) +
       para(`Thank you for booking with us. Your second session is <b>free</b> — ${recipientName ? `you chose to gift it to <b>${esc(recipientName)}</b>. Share this link with them (we've emailed them too, if you gave their email).` : "use it yourself, or gift it to someone you care about. Just share this link."}`) +
       giftLinkBox(link) +
-      kvTable([["Use it by", esc(giftDay(validTill))], ["Mode", "In-person (Noida) or Online"], ["Not available", "8 Nov (Diwali)"]]) +
+      kvTable([["Use it by", esc(giftDay(validTill))], ["Mode", "In-person (Noida) or Online"], DIWALI_BLACKOUT]) +
       button("Book the free session", link) +
       note("You'll also find this link in My Space on the website. It works once."),
   });
@@ -853,7 +880,7 @@ export const festivalGiftRecipientMail = ({ name, from, link, validTill, offerTi
       heading(`Hi ${esc(first(name))}, ${esc(from)} has gifted you a free session 🪔`) +
       para(`A one-to-one session with an experienced counselling psychologist at Choose Your Therapist — in person at our Noida centre or online, whichever suits you. It's completely free and private.`) +
       giftLinkBox(link) +
-      kvTable([["Book by", esc(giftDay(validTill))], ["Cost", "Free"], ["Not available", "8 Nov (Diwali)"]]) +
+      kvTable([["Book by", esc(giftDay(validTill))], ["Cost", "Free"], DIWALI_BLACKOUT]) +
       button("Pick my time", link) +
       note(`Part of our ${esc(offerTitle)} offer. The link works once.`),
   });
@@ -1021,7 +1048,7 @@ const fmtDay = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN"
 const LEAVE_TYPES = { casual: "Casual leave", sick: "Sick leave", emergency: "Emergency leave", other: "Other" };
 const leaveRange = ({ from, to, halfDay }) => (from === to ? `${fmtDay(from)}${halfDay ? " (half day)" : ""}` : `${fmtDay(from)} → ${fmtDay(to)}`);
 const multiline = (s) => esc(s).replace(/\n/g, "<br />");
-const first = (n) => String(n || "").trim().split(/\s+/)[0] || "there";
+const first = (n) => firstNameOf(n);
 
 export const staffTaskMail = ({ name, title, note: details, due, priority, by }) =>
   shell({
