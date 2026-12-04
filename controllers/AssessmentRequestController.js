@@ -4,7 +4,7 @@ import crypto from "crypto";
 import AssessmentRequest, { AssessmentOrder } from "../models/AssessmentRequest.js";
 import { getPricing } from "../helper/assessmentPricing.js";
 import { razorpayClient } from "../helper/therapistSubscription.js";
-import { TEST_BY_KEY, validAnswers } from "../helper/assessmentTests.js";
+import { TEST_BY_KEY, validAnswers, SSCT_ATTITUDES, ssctCalc, ssctValidRatings, ssctRiskItems } from "../helper/assessmentTests.js";
 import { notifyClient } from "../services/clientNotify.js";
 import { notifyTherapists } from "../services/therapistNotify.js";
 import TherapistAddon from "../models/TherapistAddon.js";
@@ -76,6 +76,7 @@ export const submitRequest = expressAsyncHandler(async (req, res) => {
   if (!r) return res.status(404).json({ status: false, message: "Not found." });
   if (r.status !== "sent") return res.status(400).json({ status: false, message: "This assessment has already been submitted." });
   const test = TEST_BY_KEY[r.tool];
+  if (test?.kind === "ssct") return submitSsct(req, res, r, test);
   const answers = (req.body?.answers || []).map(Number);
   if (!test || !validAnswers(test, answers)) return res.status(400).json({ status: false, message: "Please answer every question." });
   const out = test.score(Object.fromEntries(answers.map((v, i) => [i, v])));
@@ -96,6 +97,42 @@ export const submitRequest = expressAsyncHandler(async (req, res) => {
   });
   res.json({ status: true, message: "Submitted." });
 });
+
+// SSCT: the client's sentences are stored as written; there is no score until the psychologist rates the
+// 15 attitudes (releaseRequest). Sentences that may point to self-harm are flagged to the psychologist.
+async function submitSsct(req, res, r, test) {
+  const b = req.body || {};
+  const texts = Array.isArray(b.texts) ? b.texts.map((t) => String(t ?? "").trim().slice(0, 400)) : null;
+  if (!validAnswers(test, texts)) return res.status(400).json({ status: false, message: "Please finish at least 30 of the 60 sentences." });
+  const risk = ssctRiskItems(texts);
+  const day = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
+  r.texts = texts; r.lang = b.lang === "hi" ? "hi" : "en";
+  r.startedAt = day(b.startedAt); r.finishedAt = day(b.finishedAt);
+  r.result = { score: null, max: null, level: "Waiting for the psychologist's rating", color: "#0284c7", text: "", flag: risk.length > 0, risk };
+  r.status = "done"; r.doneAt = new Date(); // never released on its own: the psychologist rates it
+  r.markModified("result");
+  await r.save();
+  notifyTherapists([r.therapistUser], {
+    type: "booking", title: `${req.user.name || "Your client"} completed the SSCT${risk.length ? " ⚠ possible self-harm content" : ""}`,
+    body: "Read their sentences and rate the 15 attitudes before the session.",
+    link: `/assessment-report/${r._id}`, ref: `areq-done:${r._id}`,
+  });
+  res.json({ status: true, message: "Submitted." });
+}
+
+const cleanSsct = (v) => {
+  const t = (x, max) => String(x || "").trim().slice(0, max);
+  const ratings = {}, summaries = {};
+  for (const a of SSCT_ATTITUDES) {
+    const x = v?.ratings?.[a.key];
+    if (x === "X" || x === "x") ratings[a.key] = "X";
+    else if ([0, 1, 2].includes(Number(x)) && x !== "" && x !== null && x !== undefined) ratings[a.key] = Number(x);
+    if (v?.summaries?.[a.key]) summaries[a.key] = t(v.summaries[a.key], 600);
+  }
+  const general = {};
+  for (const k of ["interrelations", "mode", "emotional", "maturity", "reality", "conflicts"]) if (v?.general?.[k]) general[k] = t(v.general[k], 1000);
+  return { ratings, summaries, general };
+};
 
 // GET /assessment-requests/therapist — therapist's list
 export const therapistRequests = expressAsyncHandler(async (req, res) => {
@@ -134,6 +171,7 @@ export const reportRequest = expressAsyncHandler(async (req, res) => {
   res.json({
     status: true,
     data: {
+      ...(r.tool === "ssct" ? { texts: r.texts || [], lang: r.lang || "en", startedAt: r.startedAt || null, finishedAt: r.finishedAt || null, ssct: r.ssct || null } : {}),
       _id: r._id, reportNo: codeOf(r._id, "CYT-AR"), tool: r.tool, status: r.status, viewer: isTherapist ? "therapist" : "client", selfOnly: !!r.selfOnly,
       client: { name: r.client?.name || "Client", age: r.client?.age || null, gender: r.client?.gender || "", code: codeOf(r.client?._id, "CL") },
       therapist: r.therapistUser?.name || "", signer, regNo: isTherapist ? addon?.regNo || "" : undefined,
@@ -167,6 +205,17 @@ export const releaseRequest = expressAsyncHandler(async (req, res) => {
   if (b.note != null) r.note = String(b.note).trim().slice(0, 1000);
   if (b.notes) { r.notes = cleanNotes(b.notes); r.markModified("notes"); }
   const release = b.release !== false;
+  if (r.tool === "ssct") {
+    if (b.ssct) { r.ssct = cleanSsct(b.ssct); r.markModified("ssct"); }
+    if (release && !ssctValidRatings(r.ssct?.ratings)) return res.status(400).json({ status: false, message: "Rate all 15 attitudes (2 / 1 / 0 / X) before releasing the report." });
+    const c = ssctCalc(r.ssct?.ratings || {});
+    r.result = {
+      ...(r.result || {}), score: null, max: null, level: c.level, color: c.color,
+      text: c.complete ? (c.severe.length ? `Principal areas of conflict: ${c.severe.join(", ")}.` : "No attitude rated severely disturbed.") : "",
+      counts: c.counts, severe: c.severe, mild: c.mild, areas: c.areas.map(({ key, label, points, max, severe, mild, none, unknown }) => ({ key, label, points, max, severe, mild, none, unknown })),
+    };
+    r.markModified("result");
+  }
   const first = release && r.status !== "released";
   if (release) {
     const addon = await TherapistAddon.findOne({ user: req.user._id }).select("regNo signature verified verifiedAt noRegNo credential").lean();
@@ -216,6 +265,7 @@ async function createSelfRequest(user, tool, { amount = 0, paymentId = "" } = {}
 export const createSelfOrder = expressAsyncHandler(async (req, res) => {
   const tool = String(req.body?.tool || "");
   if (!TEST_BY_KEY[tool]) return res.status(400).json({ status: false, message: "Unknown assessment." });
+  if (TEST_BY_KEY[tool].withOnly) return res.status(400).json({ status: false, message: "This test is taken with a psychologist — please book it with a session." });
   const p = (await getPricing()).tests?.[tool];
   if (!p || p.active === false) return res.status(400).json({ status: false, message: "This assessment can't be booked right now." });
   if (Number(p.price) === 0) {

@@ -20,6 +20,11 @@ const AssessmentRequestSchema = new Schema(
     tool: { type: String, required: true },
     status: { type: String, default: "sent" },
     answers: { type: [Number], default: undefined },
+    // SSCT (sentence completion): the client's own sentences, and the psychologist's manual ratings
+    texts: { type: [String], default: undefined },
+    lang: { type: String, default: "" }, // en | hi
+    startedAt: Date, finishedAt: Date,
+    ssct: { type: Schema.Types.Mixed, default: null }, // { ratings: { mother: 2|1|0|"X", … }, summaries: {…}, general: {…} }
     result: { type: Schema.Types.Mixed, default: null }, // { score, max, level, color, text, dims, bars, flag }
     note: { type: String, default: "" }, // the psychologist's summary for the client, shown on release
     notes: { type: Schema.Types.Mixed, default: null }, // { observations, recommendations, followUp, referral }

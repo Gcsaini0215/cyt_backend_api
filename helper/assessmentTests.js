@@ -65,6 +65,135 @@ const RSES_OPTS = [
 ];
 const RSES_REVERSED = new Set([1, 4, 5, 7, 8]);
 
+// ── Sacks Sentence Completion Test (SSCT) — a projective test, rated by the psychologist ──────────
+// Items as on the Indian Psychological Corporation (Lucknow) form; Hindi from its Hindi form. The
+// manual: the 4 responses of each of 15 attitudes are read together and the psychologist rates the
+// degree of disturbance 2 / 1 / 0 / X. It is not scored by adding answers, so it is only taken with a
+// psychologist (withOnly) and the result comes from their ratings (ssctCalc).
+const SSCT_EN = [
+  "I feel that my father seldom", "When the odds are against me", "I always wanted to", "If I were in charge", "To me the future looks",
+  "The men over me", "I know it is silly but I am afraid of", "I feel that a real friend", "When I was a child", "My idea of a perfect woman",
+  "When I see a man and a woman together", "Compared with most families, mine", "At work, I get along best with", "My mother", "I would do anything to forget the time",
+  "If my father would only", "I believe that I have the ability to", "I could be perfectly happy if", "If people work for me", "I look forward to",
+  "In school, my teachers", "Most of my friends don't know that I am afraid of", "I don't like people who", "Before the war I", "I think most girls",
+  "My feeling about married life is", "My family treats me like", "Those I work with are", "My mother and I", "My greatest mistake was",
+  "I wish my father", "My greatest weakness is", "My secret ambition in life", "The people who work for me", "Some day I",
+  "When I see the boss coming", "I wish I could lose the fear of", "The people I like best", "If I were young again", "I believe most women",
+  "If I had sex relations", "Most families I know", "I like working with people who", "I think that most mothers", "When I was younger, I felt guilty about",
+  "I feel that my father is", "When luck turns against me", "In giving orders to others", "What I want most out of life", "When I am older",
+  "People whom I consider my superiors", "My fears sometimes force me to", "When I'm not around, my friends", "My most vivid childhood memory", "What I like least about women",
+  "My sex life", "When I was a child, my family", "People who work with me usually", "I like my mother but", "The worst thing I ever did",
+];
+// Hindi, by the English item number (the scoring key)
+const SSCT_HI = [
+  "मुझे ऐसा लगता है पिता कभी कभी", "जब विपत्ति आती है", "मैं हमेशा चाहता था", "यदि मैं अधिकारी होता", "मुझे मेरा भविष्य",
+  "मेरे ऊपर का आदमी", "मैं जानता हूं यह मूर्खतापूर्ण है किंतु मुझे भय है", "सच्चे मित्र", "जब मैं एक", "मेरे विचार से आदर्श नारी",
+  "जब मैं एक पुरुष और स्त्री को एक साथ देखता हूं", "मेरा परिवार औरों की तुलना में", "काम करने में मुझे सबसे अच्छा लगता है", "मेरी माँ", "मैं उस समय को भूलने के लिए सभी कुछ कर सकता हूं, जब मैं",
+  "यदि मेरे पिता केवल", "मुझे विश्वास है कि मेरी योग्यता", "मैं पूर्णरूप से सुखी हो सकता हूं, यदि", "यदि लोग मेरे लिए काम करते हैं", "मैं आगे देखता हूं",
+  "स्कूल में मेरे शिक्षक", "मेरे मित्रों में अधिकांश यह नहीं जानते कि मुझे भय", "मैं उन लोगों को पसंद नहीं करता जो", "युद्ध के पहले मैं", "मेरे विचार से अधिकांश लड़कियां",
+  "वैवाहिक जीवन के विषय में मेरे भाव", "मेरा परिवार व्यवहार करता है जैसे", "जिनके साथ मैं काम करता हूं, वे", "मेरी माता और मैं", "मेरी सबसे बड़ी भूल थी कि",
+  "मेरी इच्छा है मेरे पिता", "मेरी सबसे बड़ी कमजोरी है", "जीवन में मेरी गुप्त आकांक्षा है", "जो लोग मेरे लिए काम करते हैं", "किसी दिन मैं",
+  "जब मैं अपने आफिसर को आते देखता हूं", "यदि मुझे उसका भय जाता रहता", "मैं उन लोगों को अधिक पसंद करता हूं", "यदि मैं फिर छोटा हो जाता", "मुझे विश्वास है अधिकांश स्त्रियां",
+  "यदि मैं संभोग (यौन-संबंध) करूंगा", "मैं जानता हूं अधिकांश परिवार", "मैं उन लोगों के साथ काम करना पसंद करूंगा जो", "मेरे विचार में अधिकांश माताएं", "जब मैं छोटा था, मुझे ग्लानि हुई कि",
+  "मुझे ऐसा लगता है कि मेरे पिता", "जब भाग्य मुझसे रूठ जाता है", "दूसरों को आज्ञा देते समय मैं", "अपने जीवन से सबसे अधिक मैं चाहता हूं", "जब मैं बूढ़ा हो जाऊंगा",
+  "वे लोग जिन्हें मैं अपने से श्रेष्ठ समझता हूं", "मेरे भय कभी कभी मुझे मजबूर करते हैं", "जब मैं उपस्थित नहीं रहता हूं, मेरे मित्र", "मेरे बचपन की सबसे स्पष्ट स्मृति", "स्त्रियों के विषय में मुझे सबसे अधिक नापसंद",
+  "मेरा यौन जीवन", "जब मैं एक बच्चा था", "जो लोग मेरे साथ काम करते हैं, प्रायः", "मैं अपनी माता को पसंद करता हूं, लेकिन", "जो सब से अधिक कभी खराब काम मैंने किया",
+];
+// the Hindi form prints a few items in another order: its item n is English item SSCT_HI_ORDER[n-1]
+export const SSCT_HI_ORDER = range(60).map((i) => ({ 12: 14, 13: 15, 14: 13, 49: 51, 50: 52, 51: 50 }[i] || i + 1));
+
+// the 15 attitudes in 4 areas, with their items (English item numbers) — the manual's category sheet
+export const SSCT_AREAS = [
+  { key: "family", label: "Family" },
+  { key: "sex", label: "Sex" },
+  { key: "interpersonal", label: "Interpersonal relationships" },
+  { key: "self", label: "Self concept" },
+];
+export const SSCT_ATTITUDES = [
+  { key: "mother", n: "I", label: "Attitude toward mother", area: "family", items: [14, 29, 44, 59] },
+  { key: "father", n: "II", label: "Attitude toward father", area: "family", items: [1, 16, 31, 46] },
+  { key: "family", n: "III", label: "Attitude toward family unit", area: "family", items: [12, 27, 42, 57] },
+  { key: "women", n: "IV", label: "Attitude toward women", area: "sex", items: [10, 25, 40, 55] },
+  { key: "hetero", n: "V", label: "Attitude toward heterosexual relationships", area: "sex", items: [11, 26, 41, 56] },
+  { key: "friends", n: "VI", label: "Attitude toward friends and acquaintances", area: "interpersonal", items: [8, 23, 38, 53] },
+  { key: "superiors", n: "VII", label: "Attitude toward superiors at work or school", area: "interpersonal", items: [6, 21, 36, 51] },
+  { key: "supervised", n: "VIII", label: "Attitude toward people supervised", area: "interpersonal", items: [4, 19, 34, 48] },
+  { key: "colleagues", n: "IX", label: "Attitude toward colleagues at work or school", area: "interpersonal", items: [13, 28, 43, 58] },
+  { key: "fears", n: "X", label: "Fears", area: "interpersonal", items: [7, 22, 37, 52] },
+  { key: "guilt", n: "XI", label: "Guilt feelings", area: "self", items: [15, 30, 45, 60] },
+  { key: "abilities", n: "XII", label: "Attitude toward own abilities", area: "self", items: [2, 17, 32, 47] },
+  { key: "past", n: "XIII", label: "Attitude toward past", area: "self", items: [9, 24, 39, 54] },
+  { key: "future", n: "XIV", label: "Attitude toward future", area: "self", items: [5, 20, 35, 50] },
+  { key: "goals", n: "XV", label: "Attitude toward goals", area: "self", items: [3, 18, 33, 49] },
+];
+// the manual's rating scale (page 4)
+export const SSCT_SCALE = [
+  { value: 2, label: "Severely disturbed", text: "Appears to require therapeutic aid in handling emotional conflicts in this area." },
+  { value: 1, label: "Mildly disturbed", text: "Has emotional conflicts in this area but appears able to handle them without therapeutic aid." },
+  { value: 0, label: "No significant disturbance", text: "No significant disturbance noted in this area." },
+  { value: "X", label: "Unknown", text: "Insufficient evidence." },
+];
+const SSCT_OK = new Set([0, 1, 2, "X"]);
+export const SSCT_MIN_ANSWERED = 30;
+
+/* The manual's summary from the psychologist's ratings ({ mother: 2, father: "X", … }): each attitude's
+   rating, per area how many were rated 2 / 1 / 0 / X and the disturbance points (2 + 1, out of 2 per
+   rated attitude — X is left out), and the principal areas of conflict (rated 2) for the general summary. */
+export function ssctCalc(ratings = {}) {
+  const val = (k) => { const v = ratings?.[k]; return v === "X" || v === "x" ? "X" : [0, 1, 2].includes(Number(v)) && v !== "" && v !== null ? Number(v) : null; };
+  const attitudes = SSCT_ATTITUDES.map((a) => ({ key: a.key, n: a.n, label: a.label, area: a.area, items: a.items, rating: val(a.key) }));
+  const areas = SSCT_AREAS.map((ar) => {
+    const list = attitudes.filter((a) => a.area === ar.key);
+    const rated = list.filter((a) => typeof a.rating === "number");
+    return {
+      key: ar.key, label: ar.label, attitudes: list.length,
+      severe: list.filter((a) => a.rating === 2).length, mild: list.filter((a) => a.rating === 1).length,
+      none: list.filter((a) => a.rating === 0).length, unknown: list.filter((a) => a.rating === "X").length,
+      points: rated.reduce((t, a) => t + a.rating, 0), max: rated.length * 2,
+    };
+  });
+  const rated = attitudes.filter((a) => typeof a.rating === "number");
+  const severe = attitudes.filter((a) => a.rating === 2), mild = attitudes.filter((a) => a.rating === 1);
+  const complete = attitudes.every((a) => a.rating !== null);
+  const points = rated.reduce((t, a) => t + a.rating, 0), max = rated.length * 2;
+  const level = !complete ? "Waiting for the psychologist's rating"
+    : severe.length ? `Severe disturbance in ${severe.length} of 15 attitudes`
+      : mild.length ? `Mild disturbance in ${mild.length} of 15 attitudes`
+        : rated.length ? "No significant disturbance" : "Insufficient evidence";
+  const color = !complete ? BLUE : severe.length ? RED : mild.length ? YELLOW : GREEN;
+  return {
+    complete, attitudes, areas, points, max, level, color,
+    severe: severe.map((a) => a.label), mild: mild.map((a) => a.label), unknown: attitudes.filter((a) => a.rating === "X").map((a) => a.label),
+    counts: { severe: severe.length, mild: mild.length, none: attitudes.filter((a) => a.rating === 0).length, unknown: attitudes.filter((a) => a.rating === "X").length },
+  };
+}
+export const ssctValidRatings = (r) => SSCT_ATTITUDES.every((a) => SSCT_OK.has(r?.[a.key] === "x" ? "X" : r?.[a.key] === "X" ? "X" : Number.isInteger(r?.[a.key]) ? r[a.key] : NaN));
+
+// responses that may point to risk of self-harm — flagged to the psychologist (never a score)
+const SSCT_RISK = /suicid|kill (my ?self|me)|end (my|this) life|want to die|wish i (was|were) dead|better off dead|hurt (my ?self)|self[- ]?harm|cut (my ?self)|no reason to live|आत्महत्या|ख़ुदकुशी|खुदकुशी|मर जा(ना|ऊं|ऊँ|ऊंगा|ऊँगा|ती|ता)|मरना चाह|जान दे|खुद को (खत्म|ख़त्म|मार)|जीना नहीं चाह|जीने का मन नहीं/i;
+export const ssctRiskItems = (texts = []) => texts.map((t, i) => (SSCT_RISK.test(String(t || "")) ? i + 1 : 0)).filter(Boolean);
+export const ssctValidTexts = (a) => Array.isArray(a) && a.length === 60 && a.every((t) => typeof t === "string" && t.length <= 400)
+  && a.filter((t) => t.trim()).length >= SSCT_MIN_ANSWERED;
+
+const SSCT_TEST = {
+  key: "ssct", id: 15, short: "SSCT", title: "Sentence Completion Test", full: "Sacks Sentence Completion Test (SSCT)", name: "Personality & attitudes",
+  category: "Self & personality", icon: "feather-edit-3", color: "#7c3aed", time: "20–40 min", age: "Ages 16+", better: null, max: null,
+  kind: "ssct", withOnly: true,
+  blurb: "60 half-finished sentences you complete in your own words. A psychologist reads them to understand your feelings about family, relationships, people around you and yourself.",
+  by: "Joseph M. Sacks & Sidney Levy, 1950",
+  ref: "Sacks JM, Levy S. The Sentence Completion Test. In: Abt LE, Bellak L, eds. Projective Psychology. New York: Knopf; 1950:357–402. Form and Hindi form: Indian Psychological Corporation, Lucknow.",
+  licence: "Projective test — interpreted and rated only by a qualified psychologist, from the four responses of each attitude (manual rating 2 / 1 / 0 / X).",
+  keywords: ["personality", "relationships", "family", "self esteem"], match: "personal growth",
+  intro: "Below are sixty partly completed sentences. Read each one and finish it by writing the first thing that comes to your mind. Work as quickly as you can. If you cannot complete one, skip it and come back to it later.",
+  introHi: "नीचे 60 अधूरे वाक्य हैं। प्रत्येक को पढ़िये और आपके मस्तिष्क में जो भी पहला विचार-भाव आये, उससे वाक्य की पूर्ति कीजिये, जितना हो सके शीघ्रता कीजिये। यदि किसी वाक्य की आप पूर्ति नहीं कर सकें, तो उसे छोड़ दीजिये और बाद में पूरा कीजिये।",
+  options: [],
+  questions: SSCT_EN,
+  questionsHi: SSCT_HI,
+  score() {
+    return { score: null, level: "Waiting for the psychologist's rating", color: BLUE, text: "Your psychologist reads your sentences and rates each area, as the SSCT manual describes." };
+  },
+};
+
 export const CATEGORIES = ["All", "Mood", "Anxiety & stress", "Trauma", "Body & habits", "Focus", "Mothers", "Work", "Self & personality"];
 
 export const FREE_TESTS = [
@@ -500,6 +629,7 @@ export const FREE_TESTS = [
       return { score: null, dims, bars, level: "Profile", color: BLUE, text: "There are no good or bad scores in personality — this is simply how you described yourself." };
     },
   },
+  SSCT_TEST,
 ];
 
 export const TEST_BY_KEY = Object.fromEntries(FREE_TESTS.map((t) => [t.key, t]));
@@ -513,8 +643,8 @@ export const questionText = (test, i) => (typeof test.questions[i] === "object" 
 export const maxScore = (test) => test.max;
 
 // valid only if every item has one of its own answer values
-export const validAnswers = (test, a) => Array.isArray(a) && a.length === test.questions.length
-  && a.every((v, i) => optionsFor(test, i).some((o) => o.value === v));
+export const validAnswers = (test, a) => (test.kind === "ssct" ? ssctValidTexts(a) : Array.isArray(a) && a.length === test.questions.length
+  && a.every((v, i) => optionsFor(test, i).some((o) => o.value === v)));
 
 // Clinical assessment (booked with a psychologist): fixed CYT fee per test, split 70% CYT / 30% therapist;
 // therapists offer them after buying the yearly add-on.
