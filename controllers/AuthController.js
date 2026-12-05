@@ -152,8 +152,10 @@ export const therapistRegister = expressAsyncHandler(async (req, res, next) => {
         await session.commitTransaction();
         session.endSession();
 
+        // the OTP email is sent in the background: waiting for the mail server (up to a minute) made the reply
+        // miss the proxy's timeout, and phones showed "couldn't reach the server" though the application was saved
         const html = therapistVerificationEmail(email, otp);
-        await sendMail(email, subject, text, html);
+        sendMail(email, subject, text, html).catch(() => { /* resend from the OTP screen */ });
       } else {
         const newUser = await Users.create([{
           name,
@@ -184,8 +186,10 @@ export const therapistRegister = expressAsyncHandler(async (req, res, next) => {
         await session.commitTransaction();
         session.endSession();
 
+        // the OTP email is sent in the background: waiting for the mail server (up to a minute) made the reply
+        // miss the proxy's timeout, and phones showed "couldn't reach the server" though the application was saved
         const html = therapistVerificationEmail(email, otp);
-        await sendMail(email, subject, text, html);
+        sendMail(email, subject, text, html).catch(() => { /* resend from the OTP screen */ });
 
         user = newUser;
       }
