@@ -8,6 +8,8 @@ import { TEST_BY_KEY, validAnswers, SSCT_ATTITUDES, ssctCalc, ssctValidRatings, 
 import { notifyClient } from "../services/clientNotify.js";
 import { notifyTherapists } from "../services/therapistNotify.js";
 import TherapistAddon from "../models/TherapistAddon.js";
+import Therapists from "../models/Therapists.js";
+import { LISTED } from "./TherapistAddonController.js";
 import QRCode from "qrcode";
 
 const SITE = "https://www.chooseyourtherapist.in";
@@ -258,14 +260,39 @@ export const selfPaymentSource = {
   fetchPayment: (id) => razorpayClient().payments.fetch(id),
 };
 async function createSelfRequest(user, tool, { amount = 0, paymentId = "" } = {}) {
+  if (TEST_BY_KEY[tool]?.withOnly) {
+    // a test a psychologist has to rate (SSCT), taken on its own: a CYT psychologist rates it and signs the report
+    const rater = await pickRater(tool);
+    if (rater) return AssessmentRequest.create({ client: user, tool, therapistUser: rater.user, therapist: rater.therapist, status: "sent", sentAt: new Date(), amount, paymentId });
+  }
   return AssessmentRequest.create({ client: user, tool, selfOnly: true, status: "sent", sentAt: new Date(), amount, paymentId });
+}
+
+// who rates an SSCT taken on its own: SSCT_RATER_USER_ID if that psychologist is listed for assessments, otherwise the
+// listed psychologist with the fewest SSCTs waiting for their rating
+async function pickRater(tool) {
+  const listed = await TherapistAddon.find(LISTED()).select("user").lean();
+  const ids = listed.map((r) => String(r.user));
+  if (!ids.length) return null;
+  const want = String(process.env.SSCT_RATER_USER_ID || "");
+  let user = ids.includes(want) ? want : null;
+  if (!user) {
+    const waiting = await AssessmentRequest.aggregate([
+      { $match: { tool, status: { $in: ["sent", "done"] }, therapistUser: { $in: listed.map((r) => r.user) } } },
+      { $group: { _id: "$therapistUser", n: { $sum: 1 } } },
+    ]);
+    const load = Object.fromEntries(waiting.map((w) => [String(w._id), w.n]));
+    user = ids.sort((a, b) => (load[a] || 0) - (load[b] || 0))[0];
+  }
+  const t = await Therapists.findOne({ user }).select("_id").lean();
+  return { user, therapist: t?._id || null };
 }
 
 // POST /assessment-self/order { tool } — client: pay for one assessment (priced here, in the admin panel)
 export const createSelfOrder = expressAsyncHandler(async (req, res) => {
   const tool = String(req.body?.tool || "");
   if (!TEST_BY_KEY[tool]) return res.status(400).json({ status: false, message: "Unknown assessment." });
-  if (TEST_BY_KEY[tool].withOnly) return res.status(400).json({ status: false, message: "This test is taken with a psychologist — please book it with a session." });
+  if (TEST_BY_KEY[tool].withOnly && !(await TherapistAddon.exists(LISTED()))) return res.status(400).json({ status: false, message: "No psychologist is available to rate this test right now — please try again later or contact us." });
   const p = (await getPricing()).tests?.[tool];
   if (!p || p.active === false) return res.status(400).json({ status: false, message: "This assessment can't be booked right now." });
   if (Number(p.price) === 0) {

@@ -68,8 +68,8 @@ const RSES_REVERSED = new Set([1, 4, 5, 7, 8]);
 // ── Sacks Sentence Completion Test (SSCT) — a projective test, rated by the psychologist ──────────
 // Items as on the Indian Psychological Corporation (Lucknow) form; Hindi from its Hindi form. The
 // manual: the 4 responses of each of 15 attitudes are read together and the psychologist rates the
-// degree of disturbance 2 / 1 / 0 / X. It is not scored by adding answers, so it is only taken with a
-// psychologist (withOnly) and the result comes from their ratings (ssctCalc).
+// degree of disturbance 2 / 1 / 0 / X. It is not scored by adding answers, so a psychologist always
+// rates it (withOnly): the one from the client's session, or — taken on its own — a CYT psychologist. Result: ssctCalc.
 const SSCT_EN = [
   "I feel that my father seldom", "When the odds are against me", "I always wanted to", "If I were in charge", "To me the future looks",
   "The men over me", "I know it is silly but I am afraid of", "I feel that a real friend", "When I was a child", "My idea of a perfect woman",

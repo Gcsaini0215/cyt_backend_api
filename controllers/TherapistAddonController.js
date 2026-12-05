@@ -53,7 +53,7 @@ const addonReceiptNo = (o) => {
 };
 
 // bookable for assessments: running, reg. no. + signature given, checked by an admin
-const LISTED = () => ({ assessmentsTill: { $gt: new Date() }, verified: true, $or: [{ regNo: { $nin: ["", null] } }, { noRegNo: true, credential: { $nin: ["", null] } }] });
+export const LISTED = () => ({ assessmentsTill: { $gt: new Date() }, verified: true, $or: [{ regNo: { $nin: ["", null] } }, { noRegNo: true, credential: { $nin: ["", null] } }] });
 export async function assessmentsActive(userId) {
   return !!(await TherapistAddon.exists({ user: userId, ...LISTED() }));
 }
