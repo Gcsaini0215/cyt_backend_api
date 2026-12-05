@@ -9,6 +9,7 @@ import Users from "../models/Users.js";
 import Admin from "../models/Admin.js";
 import Role from "../models/Role.js";
 import Therapists from "../models/Therapists.js";
+import Lead from "../models/Lead.js";
 import TherapistSubscriptionPayment from "../models/TherapistSubscriptionPayment.js";
 import { PLAN_MONTHS, PLAN_AMOUNTS, activateTherapistSubscription, razorpayClient } from "../helper/therapistSubscription.js";
 import TherapistSubscriptionOrder from "../models/TherapistSubscriptionOrder.js";
@@ -190,6 +191,12 @@ export const therapistRegister = expressAsyncHandler(async (req, res, next) => {
       }
 
       const savedUser = userExists || (user && user[0]);
+      // the lead made when they finished step 1 ("Therapist registration · started", or the older "· stopped after
+      // step 1") is no longer a drop-off: mark it converted so the team doesn't chase someone who has applied
+      Lead.updateMany(
+        { email: String(email).trim().toLowerCase(), source: /^Therapist registration · (started|stopped after step 1)/, status: { $in: ["new", "contacted"] } },
+        { $set: { status: "converted", source: "Therapist registration · submitted the application" } },
+      ).catch(() => { /* never blocks the registration */ });
       res.status(201).json({
         status: true,
         message:
